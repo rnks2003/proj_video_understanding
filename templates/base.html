@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Video Forensics Analysis{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'forensic-blue': '#00A3FF',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            },
+            daisyui: {
+                themes: [
+                    {
+                        dark: {
+                            "primary": "#00A3FF",
+                            "secondary": "#25282A",
+                            "accent": "#00A3FF",
+                            "neutral": "#181A1B",
+                            "base-100": "#181A1B",
+                            "base-200": "#25282A",
+                            "base-300": "#3A3D3F",
+                            "info": "#00A3FF",
+                            "success": "#2ecc71",
+                            "warning": "#f1c40f",
+                            "error": "#e74c3c",
+                        },
+                    },
+                ],
+            },
+        }
+    </script>
+    <style>
+        :root {
+            --forensic-blue: #00A3FF;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .material-icons {
+            vertical-align: middle;
+            font-size: 20px;
+        }
+        
+        .material-icons.md-18 { font-size: 18px; }
+        .material-icons.md-24 { font-size: 24px; }
+        .material-icons.md-36 { font-size: 36px; }
+        .material-icons.md-48 { font-size: 48px; }
+        
+        /* Custom slider styling */
+        .range-primary::-webkit-slider-thumb {
+            background-color: var(--forensic-blue);
+        }
+        
+        .range-primary::-moz-range-thumb {
+            background-color: var(--forensic-blue);
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <div class="navbar bg-base-200 border-b border-base-300 fixed top-0 z-50">
+        <div class="navbar-start">
+            <a href="{% url 'index' %}" class="btn btn-ghost text-lg font-semibold">
+                <span class="material-icons text-primary">science</span>
+                <span class="hidden sm:inline">Video Forensics</span>
+            </a>
+        </div>
+        <div class="navbar-end gap-2">
+            <a href="{% url 'index' %}" class="btn btn-ghost btn-sm">
+                <span class="material-icons md-18">dashboard</span>
+                <span class="hidden sm:inline">Dashboard</span>
+            </a>
+            <button onclick="openNewAnalysisModal()" class="btn btn-primary btn-sm">
+                <span class="material-icons md-18">add_circle</span>
+                <span class="hidden sm:inline">New Analysis</span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <main class="pt-16 min-h-screen bg-base-100">
+        <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <!-- New Analysis Modal -->
+    <dialog id="newAnalysisModal" class="modal">
+        <div class="modal-box w-11/12 max-w-2xl">
+            <form method="dialog">
+                <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+            </form>
+            <h3 class="font-bold text-lg mb-4 flex items-center gap-2">
+                <span class="material-icons text-primary">rocket_launch</span>
+                Start New Analysis
+            </h3>
+            
+            <form method="post" action="{% url 'upload_video' %}" enctype="multipart/form-data" onsubmit="handleFormSubmit(event)">
+                {% csrf_token %}
+                
+                <div class="form-control w-full mb-4">
+                    <label class="label">
+                        <span class="label-text flex items-center gap-2">
+                            <span class="material-icons md-18">video_file</span>
+                            Video File
+                        </span>
+                    </label>
+                    <input type="file" name="video_file" class="file-input file-input-bordered file-input-primary w-full" accept="video/*" required>
+                    <label class="label">
+                        <span class="label-text-alt">Supported formats: MP4, MOV, AVI, MKV</span>
+                    </label>
+                </div>
+                
+                <div class="form-control w-full mb-4">
+                    <label class="label">
+                        <span class="label-text flex items-center gap-2">
+                            <span class="material-icons md-18">tune</span>
+                            Active Pixels (%)
+                        </span>
+                    </label>
+                    <input type="range" name="percent_active" min="0.1" max="10" step="0.1" value="1.0" 
+                           class="range range-primary" id="modalSlider">
+                    <div class="w-full flex justify-between text-xs px-2 mt-2">
+                        <span class="opacity-60">0.1%</span>
+                        <span id="modalSliderValue" class="text-primary font-semibold">1.0%</span>
+                        <span class="opacity-60">10%</span>
+                    </div>
+                    <label class="label">
+                        <span class="label-text-alt">Percentage of most active pixels to analyze</span>
+                    </label>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div class="form-control w-full">
+                        <label class="label">
+                            <span class="label-text flex items-center gap-2">
+                                <span class="material-icons md-18">compress</span>
+                                PCA Dimensions
+                            </span>
+                        </label>
+                        <input type="number" name="pca_dim" value="16" min="2" max="128" 
+                               class="input input-bordered input-primary w-full">
+                        <label class="label">
+                            <span class="label-text-alt">PCA components</span>
+                        </label>
+                    </div>
+                    
+                    <div class="form-control w-full">
+                        <label class="label">
+                            <span class="label-text flex items-center gap-2">
+                                <span class="material-icons md-18">hub</span>
+                                K Neighbors
+                            </span>
+                        </label>
+                        <input type="number" name="k_neighbors" value="10" min="1" max="100" 
+                               class="input input-bordered input-primary w-full">
+                        <label class="label">
+                            <span class="label-text-alt">Nearest neighbors</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary w-full">
+                    <span class="material-icons md-18">rocket_launch</span>
+                    Start Analysis
+                </button>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>close</button>
+        </form>
+    </dialog>
+
+    <script>
+        // Modal controls
+        function openNewAnalysisModal() {
+            document.getElementById('newAnalysisModal').showModal();
+        }
+        
+        function closeNewAnalysisModal() {
+            document.getElementById('newAnalysisModal').close();
+        }
+        
+        // Modal slider
+        const modalSlider = document.getElementById('modalSlider');
+        const modalSliderValue = document.getElementById('modalSliderValue');
+        
+        if (modalSlider) {
+            modalSlider.addEventListener('input', function() {
+                modalSliderValue.textContent = this.value + '%';
+            });
+        }
+        
+        // Handle form submission
+        function handleFormSubmit(event) {
+            const form = event.target;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            
+            // Disable button and show loading state
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="loading loading-spinner loading-sm"></span> Creating...';
+            }
+        }
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

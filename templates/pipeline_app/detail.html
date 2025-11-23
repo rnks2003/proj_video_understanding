@@ -1,0 +1,328 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}{{ analysis.video_id }} - Analysis{% endblock %}
+
+{% block content %}
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+    <div>
+        <div class="flex items-center gap-3 mb-2">
+            <a href="{% url 'index' %}" class="btn btn-ghost btn-sm btn-circle">
+                <span class="material-icons md-18">arrow_back</span>
+            </a>
+            <h1 class="text-3xl font-bold font-mono">{{ analysis.video_id }}</h1>
+        </div>
+        <p class="text-base-content/60 ml-12">Video forensics analysis dashboard</p>
+    </div>
+    <div class="flex gap-2">
+        {% if analysis.status == 'uploaded' or analysis.status == 'failed' %}
+        <button onclick="runPipeline('{{ analysis.video_id }}')" class="btn btn-primary">
+            <span class="material-icons md-18">play_arrow</span>
+            Run Pipeline
+        </button>
+        {% endif %}
+        <button onclick="if(confirm('Delete this analysis?')) location.href='{% url 'delete_analysis' analysis.video_id %}'" class="btn btn-ghost">
+            <span class="material-icons md-18">delete</span>
+            Delete
+        </button>
+    </div>
+</div>
+
+<!-- Status Card -->
+<div class="card bg-base-200 shadow-xl mb-6">
+    <div class="card-body">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="card-title">
+                <span class="material-icons text-primary">info</span>
+                Pipeline Status
+            </h2>
+            <div id="statusBadge" class="badge badge-lg gap-2
+                {% if analysis.status == 'completed' %}badge-success
+                {% elif analysis.status == 'failed' %}badge-error
+                {% elif analysis.status == 'uploaded' %}badge-warning
+                {% else %}badge-info{% endif %}">
+                {% if analysis.status == 'completed' %}
+                    <span class="material-icons md-18">check_circle</span>
+                {% elif analysis.status == 'failed' %}
+                    <span class="material-icons md-18">cancel</span>
+                {% elif analysis.status == 'uploaded' %}
+                    <span class="material-icons md-18">schedule</span>
+                {% else %}
+                    <span class="material-icons md-18">sync</span>
+                {% endif %}
+                <span id="statusText">{{ analysis.get_status_display }}</span>
+            </div>
+        </div>
+        
+        {% if analysis.error_message %}
+        <div class="alert alert-error mb-4">
+            <span class="material-icons">warning</span>
+            <div>
+                <h3 class="font-bold">Pipeline Error</h3>
+                <div class="text-sm">{{ analysis.error_message }}</div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <div class="stats stats-vertical lg:stats-horizontal shadow w-full">
+            <div class="stat">
+                <div class="stat-title">Resolution</div>
+                <div class="stat-value text-2xl font-mono" id="resolution">
+                    {% if analysis.width %}{{ analysis.width }}×{{ analysis.height }}{% else %}—{% endif %}
+                </div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Total Frames</div>
+                <div class="stat-value text-2xl font-mono" id="frames">
+                    {% if analysis.total_frames %}{{ analysis.total_frames }}{% else %}—{% endif %}
+                </div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Active Pixels</div>
+                <div class="stat-value text-2xl font-mono" id="activePixels">
+                    {% if analysis.active_pixels_count %}{{ analysis.active_pixels_count|intcomma }}{% else %}—{% endif %}
+                </div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Graph Edges</div>
+                <div class="stat-value text-2xl font-mono" id="graphEdges">
+                    {% if analysis.graph_edges_count %}{{ analysis.graph_edges_count|intcomma }}{% else %}—{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Neo4j Export -->
+{% if neo4j_files %}
+<div class="card bg-base-200 shadow-xl mb-6">
+    <div class="card-body">
+        <h2 class="card-title">
+            <span class="material-icons text-primary">storage</span>
+            Neo4j Export
+        </h2>
+        
+        {% if analysis.neo4j_imported %}
+        <div class="alert alert-success">
+            <span class="material-icons">check_circle</span>
+            <span>Successfully imported to Neo4j database</span>
+        </div>
+        {% else %}
+        <p class="text-sm opacity-60 mb-4">
+            Data exported to CSV files. Download and import into your Neo4j database.
+        </p>
+        {% endif %}
+        
+        <div class="flex flex-wrap gap-2">
+            {% if neo4j_files.instructions %}
+            <a href="{{ neo4j_files.instructions }}" download class="btn btn-primary btn-sm">
+                <span class="material-icons md-18">description</span>
+                Instructions
+            </a>
+            {% endif %}
+            {% if neo4j_files.script %}
+            <a href="{{ neo4j_files.script }}" download class="btn btn-primary btn-sm">
+                <span class="material-icons md-18">code</span>
+                Cypher Script
+            </a>
+            {% endif %}
+            {% if neo4j_files.pixels %}
+            <a href="{{ neo4j_files.pixels }}" download class="btn btn-ghost btn-sm">
+                <span class="material-icons md-18">download</span>
+                Pixels CSV
+            </a>
+            {% endif %}
+            {% if neo4j_files.edges %}
+            <a href="{{ neo4j_files.edges }}" download class="btn btn-ghost btn-sm">
+                <span class="material-icons md-18">download</span>
+                Edges CSV
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Visualizations -->
+<div class="card bg-base-200 shadow-xl mb-6">
+    <div class="card-body">
+        <h2 class="card-title mb-4">
+            <span class="material-icons text-primary">bar_chart</span>
+            Analysis Visualizations
+        </h2>
+        
+        {% if visualizations %}
+            <div class="grid grid-cols-1 gap-6">
+                {% for key, url in visualizations.items %}
+                <div>
+                    <h3 class="text-sm font-semibold mb-3 flex items-center gap-2">
+                        {% if key == 'frames' %}
+                            <span class="material-icons md-18 text-primary">collections</span> Sample Frames
+                        {% elif key == 'diff' %}
+                            <span class="material-icons md-18 text-primary">compare_arrows</span> Frame Differences
+                        {% elif key == 'activity' %}
+                            <span class="material-icons md-18 text-primary">local_fire_department</span> Activity Map
+                        {% elif key == 'active_pixels' %}
+                            <span class="material-icons md-18 text-primary">gps_fixed</span> Active Pixels Selection
+                        {% elif key == 'pca' %}
+                            <span class="material-icons md-18 text-primary">compress</span> PCA Feature Space
+                        {% elif key == 'graph' %}
+                            <span class="material-icons md-18 text-primary">hub</span> Similarity Graph
+                        {% endif %}
+                    </h3>
+                    <img src="{{ url }}" 
+                         class="w-full rounded-lg border border-base-300 cursor-pointer hover:opacity-90 transition-opacity" 
+                         onclick="openImageModal(this.src)"
+                         alt="{{ key }}">
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+        <div class="flex flex-col items-center justify-center py-16">
+            <span class="material-icons text-6xl opacity-30 mb-4">show_chart</span>
+            <p class="text-lg mb-2">No visualizations available yet</p>
+            <p class="text-sm opacity-60">Run the pipeline to generate analysis visualizations</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Metadata Card -->
+<div class="card bg-base-200 shadow-xl mb-6">
+    <div class="card-body">
+        <h2 class="card-title mb-4">
+            <span class="material-icons text-primary">info</span>
+            Analysis Metadata
+        </h2>
+        
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">Video ID</div>
+                <div class="font-mono text-sm">{{ analysis.video_id }}</div>
+            </div>
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">Active Pixels (%)</div>
+                <div class="font-mono text-sm text-primary">{{ analysis.percent_active }}%</div>
+            </div>
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">PCA Dimensions</div>
+                <div class="font-mono text-sm">{{ analysis.pca_dim }}</div>
+            </div>
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">K Neighbors</div>
+                <div class="font-mono text-sm">{{ analysis.k_neighbors }}</div>
+            </div>
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">Created</div>
+                <div class="text-sm">{{ analysis.created_at|date:"Y-m-d H:i:s" }}</div>
+            </div>
+            {% if analysis.completed_at %}
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">Completed</div>
+                <div class="text-sm">{{ analysis.completed_at|date:"Y-m-d H:i:s" }}</div>
+            </div>
+            {% endif %}
+            {% if analysis.fps %}
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">FPS</div>
+                <div class="font-mono text-sm">{{ analysis.fps|floatformat:2 }}</div>
+            </div>
+            {% endif %}
+            {% if analysis.pca_explained_variance %}
+            <div>
+                <div class="text-xs opacity-60 mb-1 uppercase font-semibold">PCA Variance</div>
+                <div class="font-mono text-sm">{{ analysis.pca_explained_variance|floatformat:2 }}%</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Image Modal -->
+<dialog id="imageModal" class="modal">
+    <div class="modal-box max-w-7xl">
+        <form method="dialog">
+            <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+        </form>
+        <h3 class="font-bold text-lg mb-4">Visualization</h3>
+        <img id="modalImage" src="" class="w-full rounded-lg" alt="Visualization">
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+    </form>
+</dialog>
+
+<script>
+function runPipeline(videoId) {
+    fetch(`/analysis/${videoId}/run/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'started') {
+            location.reload();
+        }
+    });
+}
+
+function openImageModal(src) {
+    document.getElementById('modalImage').src = src;
+    document.getElementById('imageModal').showModal();
+}
+
+function closeImageModal() {
+    document.getElementById('imageModal').close();
+}
+
+// Auto-refresh if pipeline is running
+(function() {
+    const statusBadge = document.getElementById('statusBadge');
+    if (statusBadge) {
+        const statusText = document.getElementById('statusText').textContent.trim();
+        
+        // If status is processing, poll for updates
+        if (!['Uploaded', 'Completed', 'Failed'].includes(statusText)) {
+            const pollInterval = setInterval(function() {
+                fetch(`/analysis/{{ analysis.video_id }}/status/`)
+                    .then(response => response.json())
+                    .then(data => {
+                        // Update status badge
+                        const statusBadge = document.getElementById('statusBadge');
+                        const statusText = document.getElementById('statusText');
+                        
+                        if (statusBadge && statusText) {
+                            statusText.textContent = data.status_display;
+                            
+                            // Update badge class
+                            statusBadge.className = 'badge badge-lg gap-2 ' + 
+                                (data.status === 'completed' ? 'badge-success' :
+                                 data.status === 'failed' ? 'badge-error' :
+                                 data.status === 'uploaded' ? 'badge-warning' : 'badge-info');
+                        }
+                        
+                        // Update stats
+                        if (data.active_pixels_count) {
+                            const elem = document.getElementById('activePixels');
+                            if (elem) elem.textContent = Number(data.active_pixels_count).toLocaleString('en-US');
+                        }
+                        if (data.graph_edges_count) {
+                            const elem = document.getElementById('graphEdges');
+                            if (elem) elem.textContent = Number(data.graph_edges_count).toLocaleString('en-US');
+                        }
+                        
+                        // Reload page when completed or failed to show visualizations
+                        if (data.status === 'completed' || data.status === 'failed') {
+                            clearInterval(pollInterval);
+                            setTimeout(() => location.reload(), 1000);
+                        }
+                    });
+            }, 2000);
+        }
+    }
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+
+{% block title %}New Analysis - Video Forensics{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        <div>
+            <h1 class="text-3xl font-bold mb-2">New Analysis</h1>
+            <p class="text-base-content/60">Upload video and configure forensic analysis parameters</p>
+        </div>
+        <a href="{% url 'index' %}" class="btn btn-ghost">
+            <span class="material-icons md-18">arrow_back</span>
+            Back to Dashboard
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Main Form -->
+        <div class="lg:col-span-2">
+            <div class="card bg-base-200 shadow-xl">
+                <div class="card-body">
+                    <h2 class="card-title mb-4">
+                        <span class="material-icons text-primary">upload_file</span>
+                        Video Upload
+                    </h2>
+                    
+                    <form method="post" enctype="multipart/form-data" id="uploadForm">
+                        {% csrf_token %}
+                        
+                        <div class="form-control w-full mb-4">
+                            <label class="label">
+                                <span class="label-text flex items-center gap-2">
+                                    <span class="material-icons md-18">video_file</span>
+                                    Video File
+                                </span>
+                            </label>
+                            {{ form.video_file }}
+                            {% if form.video_file.errors %}
+                            <div class="alert alert-error mt-2">
+                                <span class="material-icons md-18">error</span>
+                                <span>{{ form.video_file.errors }}</span>
+                            </div>
+                            {% endif %}
+                            <label class="label">
+                                <span class="label-text-alt">Supported formats: MP4, MOV, AVI, MKV</span>
+                            </label>
+                        </div>
+                        
+                        <div class="divider">
+                            <span class="flex items-center gap-2 text-sm">
+                                <span class="material-icons md-18 text-primary">tune</span>
+                                Pipeline Parameters
+                            </span>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                            <div class="form-control w-full">
+                                <label class="label">
+                                    <span class="label-text flex items-center gap-2">
+                                        <span class="material-icons md-18">percent</span>
+                                        Active Pixels (%)
+                                    </span>
+                                </label>
+                                {{ form.percent_active }}
+                                <label class="label">
+                                    <span class="label-text-alt">Percentage of most active pixels</span>
+                                </label>
+                            </div>
+                            
+                            <div class="form-control w-full">
+                                <label class="label">
+                                    <span class="label-text flex items-center gap-2">
+                                        <span class="material-icons md-18">compress</span>
+                                        PCA Dimensions
+                                    </span>
+                                </label>
+                                {{ form.pca_dim }}
+                                <label class="label">
+                                    <span class="label-text-alt">PCA components</span>
+                                </label>
+                            </div>
+                            
+                            <div class="form-control w-full">
+                                <label class="label">
+                                    <span class="label-text flex items-center gap-2">
+                                        <span class="material-icons md-18">hub</span>
+                                        K Neighbors
+                                    </span>
+                                </label>
+                                {{ form.k_neighbors }}
+                                <label class="label">
+                                    <span class="label-text-alt">Nearest neighbors</span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="flex gap-3 pt-4">
+                            <button type="submit" class="btn btn-primary flex-1" id="submitBtn">
+                                <span class="material-icons md-18">rocket_launch</span>
+                                Create Analysis
+                            </button>
+                            <a href="{% url 'index' %}" class="btn btn-ghost">
+                                <span class="material-icons md-18">close</span>
+                                Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Sidebar Info -->
+        <div class="space-y-4">
+            <div class="card bg-base-200 shadow-xl">
+                <div class="card-body">
+                    <h3 class="card-title text-base">
+                        <span class="material-icons text-primary">format_list_numbered</span>
+                        Pipeline Steps
+                    </h3>
+                    <ul class="space-y-2 text-sm">
+                        <li class="flex items-center gap-3 py-2 border-b border-base-300">
+                            <div class="badge badge-primary badge-sm">1</div>
+                            <span class="opacity-80">Video ingestion & frame extraction</span>
+                        </li>
+                        <li class="flex items-center gap-3 py-2 border-b border-base-300">
+                            <div class="badge badge-primary badge-sm">2</div>
+                            <span class="opacity-80">Frame differencing computation</span>
+                        </li>
+                        <li class="flex items-center gap-3 py-2 border-b border-base-300">
+                            <div class="badge badge-primary badge-sm">3</div>
+                            <span class="opacity-80">Per-pixel FFT analysis</span>
+                        </li>
+                        <li class="flex items-center gap-3 py-2 border-b border-base-300">
+                            <div class="badge badge-primary badge-sm">4</div>
+                            <span class="opacity-80">Active pixel selection</span>
+                        </li>
+                        <li class="flex items-center gap-3 py-2 border-b border-base-300">
+                            <div class="badge badge-primary badge-sm">5</div>
+                            <span class="opacity-80">PCA feature compression</span>
+                        </li>
+                        <li class="flex items-center gap-3 py-2 border-b border-base-300">
+                            <div class="badge badge-primary badge-sm">6</div>
+                            <span class="opacity-80">k-NN graph construction</span>
+                        </li>
+                        <li class="flex items-center gap-3 py-2">
+                            <div class="badge badge-primary badge-sm">7</div>
+                            <span class="opacity-80">Neo4j export generation</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="card bg-base-200 shadow-xl">
+                <div class="card-body">
+                    <h3 class="card-title text-base">
+                        <span class="material-icons text-primary">check_circle</span>
+                        What You'll Get
+                    </h3>
+                    <ul class="space-y-2 text-sm">
+                        <li class="flex items-center gap-2 py-1">
+                            <span class="material-icons md-18 text-success">check</span>
+                            <span class="opacity-80">6 visualization panels</span>
+                        </li>
+                        <li class="flex items-center gap-2 py-1">
+                            <span class="material-icons md-18 text-success">check</span>
+                            <span class="opacity-80">Detailed statistics</span>
+                        </li>
+                        <li class="flex items-center gap-2 py-1">
+                            <span class="material-icons md-18 text-success">check</span>
+                            <span class="opacity-80">Neo4j CSV exports</span>
+                        </li>
+                        <li class="flex items-center gap-2 py-1">
+                            <span class="material-icons md-18 text-success">check</span>
+                            <span class="opacity-80">Real-time progress tracking</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('uploadForm').addEventListener('submit', function(e) {
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="loading loading-spinner loading-sm"></span> Creating...';
+});
+</script>
+{% endblock %}

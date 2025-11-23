@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Dashboard - Video Forensics{% endblock %}
+
+{% block extra_css %}
+{% endblock %}
+
+{% block content %}
+<div>
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold mb-2">Analysis Jobs</h1>
+        <p class="text-base-content/60">Manage and monitor video forensics analysis pipelines</p>
+    </div>
+
+    <div class="card bg-base-200 shadow-xl">
+        <div class="card-body p-0">
+            {% if analyses %}
+            <div class="overflow-x-auto">
+                <table class="table table-zebra">
+                    <thead>
+                        <tr>
+                            <th>Video ID</th>
+                            <th>Status</th>
+                            <th>Resolution</th>
+                            <th>Frames</th>
+                            <th>Active Pixels</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for analysis in analyses %}
+                        <tr class="hover">
+                            <td>
+                                <div class="flex items-center gap-2">
+                                    <span class="material-icons md-18 text-primary">videocam</span>
+                                    <span class="font-mono font-medium">{{ analysis.video_id }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="badge 
+                                    {% if analysis.status == 'completed' %}badge-success
+                                    {% elif analysis.status == 'failed' %}badge-error
+                                    {% elif analysis.status == 'uploaded' %}badge-warning
+                                    {% else %}badge-info{% endif %} gap-2">
+                                    {% if analysis.status == 'completed' %}
+                                        <span class="material-icons md-18">check_circle</span>
+                                    {% elif analysis.status == 'failed' %}
+                                        <span class="material-icons md-18">cancel</span>
+                                    {% elif analysis.status == 'uploaded' %}
+                                        <span class="material-icons md-18">schedule</span>
+                                    {% else %}
+                                        <span class="material-icons md-18">sync</span>
+                                    {% endif %}
+                                    {{ analysis.get_status_display }}
+                                </div>
+                            </td>
+                            <td class="font-mono">
+                                {% if analysis.width %}
+                                    {{ analysis.width }}×{{ analysis.height }}
+                                {% else %}
+                                    <span class="opacity-50">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="font-mono">
+                                {% if analysis.total_frames %}
+                                    {{ analysis.total_frames }}
+                                {% else %}
+                                    <span class="opacity-50">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="font-mono">
+                                {% if analysis.active_pixels_count %}
+                                    {{ analysis.active_pixels_count|intcomma }}
+                                {% else %}
+                                    <span class="opacity-50">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-sm opacity-60">
+                                {{ analysis.created_at|timesince }} ago
+                            </td>
+                            <td>
+                                <div class="flex gap-2">
+                                    <button onclick="viewAnalysis('{{ analysis.video_id }}')" class="btn btn-primary btn-sm">
+                                        <span class="material-icons md-18">visibility</span>
+                                        View
+                                    </button>
+                                    {% if analysis.status == 'uploaded' or analysis.status == 'failed' %}
+                                    <button onclick="runPipeline('{{ analysis.video_id }}')" class="btn btn-ghost btn-sm">
+                                        <span class="material-icons md-18">play_arrow</span>
+                                        Run
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="flex flex-col items-center justify-center py-16 px-4">
+                <span class="material-icons text-6xl opacity-30 mb-4">inbox</span>
+                <p class="text-lg opacity-60 mb-6">No analysis jobs yet</p>
+                <button class="btn btn-primary" onclick="openNewAnalysisModal()">
+                    <span class="material-icons md-18">add</span>
+                    Create First Analysis
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function viewAnalysis(videoId) {
+    // Navigate directly to detail page
+    window.location.href = `/analysis/${videoId}/`;
+}
+
+function runPipeline(videoId) {
+    fetch(`/analysis/${videoId}/run/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'started') {
+            // Navigate to detail page to see progress
+            window.location.href = `/analysis/${videoId}/`;
+        }
+    });
+}
+</script>
+{% endblock %}
